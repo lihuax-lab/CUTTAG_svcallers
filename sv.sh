@@ -12,8 +12,8 @@ ETO_BAM="${SV_ETO_BAM:-$ETO_BWA_BAM}"
 OUTDIR="${OUTDIR:-$SV_DIR}"
 LOGDIR="${LOGDIR:-${OUTDIR}/logs}"
 
-RUN_DELLY="${RUN_DELLY:-0}"
-RUN_LUMPY="${RUN_LUMPY:-0}"
+RUN_DELLY="${RUN_DELLY:-1}"
+RUN_LUMPY="${RUN_LUMPY:-1}"
 RUN_MANTA="${RUN_MANTA:-1}"
 MANTA_DOCKER_IMAGE="${MANTA_DOCKER_IMAGE:-dceoy/manta:latest}"
 
@@ -69,10 +69,20 @@ check_dependencies() {
     check_command docker
     check_script "$MANTA_SCRIPT"
 
+    if ! docker info >/dev/null 2>&1; then
+      echo "[ERROR] Docker is required for Manta but is not accessible." >&2
+      echo "[ERROR] Start Docker or run this pipeline in an environment that can access the Docker socket." >&2
+      exit 1
+    fi
+
     echo "[INFO] Checking Manta Docker image..."
     if ! docker image inspect "$MANTA_DOCKER_IMAGE" >/dev/null 2>&1; then
       echo "[INFO] Manta Docker image not found locally. Pulling..."
-      docker pull "$MANTA_DOCKER_IMAGE"
+      if ! docker pull "$MANTA_DOCKER_IMAGE"; then
+        echo "[ERROR] Failed to pull Manta Docker image: $MANTA_DOCKER_IMAGE" >&2
+        echo "[ERROR] Pull the image manually or set MANTA_DOCKER_IMAGE to an available local image." >&2
+        exit 1
+      fi
     fi
   fi
 }

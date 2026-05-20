@@ -53,7 +53,7 @@ run_fastp_sample() {
 
   echo "[INFO] Running fastp for ${sample_id}..."
 
-  mkdir -p trimmed "$FASTP_DIR"
+  mkdir -p "$(dirname "$r1_out")" "$(dirname "$r2_out")" "$FASTP_DIR"
   fastp \
     -i "$r1_in" \
     -I "$r2_in" \

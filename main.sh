@@ -208,15 +208,15 @@ main() {
   export_pipeline_env
   enter_project_root
 
-  if has_item "$STEPS" "qc"; then
-    run_step "qc" "${SCRIPT_DIR}/qc.sh"
-  fi
-  if has_item "$STEPS" "align"; then
-    run_step "align" "${SCRIPT_DIR}/align.sh"
-  fi
-  if has_item "$STEPS" "peaks"; then
-    run_step "peaks" "${SCRIPT_DIR}/peaks.sh"
-  fi
+  # if has_item "$STEPS" "qc"; then
+  #   run_step "qc" "${SCRIPT_DIR}/qc.sh"
+  # fi
+  # if has_item "$STEPS" "align"; then
+  #   run_step "align" "${SCRIPT_DIR}/align.sh"
+  # fi
+  # if has_item "$STEPS" "peaks"; then
+  #   run_step "peaks" "${SCRIPT_DIR}/peaks.sh"
+  # fi
   if has_item "$STEPS" "sv"; then
     run_step "sv" "${SCRIPT_DIR}/sv.sh"
   fi
