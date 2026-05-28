@@ -13,8 +13,7 @@ BASE_OUTDIR="${OUTDIR:-$SV_DIR}"
 OUTDIR="${BASE_OUTDIR}/lumpy"
 LOGDIR="${OUTDIR}/logs"
 TMPDIR="${OUTDIR}/tmp"
-LUMPY_PY3_HELPERS_DIR="${SCRIPT_DIR}/lumpy_py3"
-LUMPY_CONFIG="${OUTDIR}/lumpyexpress.py3.config"
+LUMPY_CONFIG="${OUTDIR}/lumpyexpress.python2.config"
 
 CONTROL_DISCORDANTS="${TMPDIR}/${CONTROL_ID}.discordants.bam"
 ETO_DISCORDANTS="${TMPDIR}/${ETO_ID}.discordants.bam"
@@ -22,6 +21,7 @@ CONTROL_SPLITTERS="${TMPDIR}/${CONTROL_ID}.splitters.bam"
 ETO_SPLITTERS="${TMPDIR}/${ETO_ID}.splitters.bam"
 RAW_VCF="${OUTDIR}/${PREFIX}.lumpy.raw.vcf"
 
+LUMPY_CONDA_ENV="${LUMPY_CONDA_ENV:-/opt/homebrew/Caskroom/miniconda/base/envs/py27-lumpy}"
 LUMPY_SCRIPTS_DIR="${LUMPY_SCRIPTS_DIR:-/Users/nick/lumpy-sv/scripts}"
 export PATH="${LUMPY_SCRIPTS_DIR}:$PATH"
 
@@ -29,15 +29,58 @@ prepare_directories() {
   mkdir -p "$OUTDIR" "$LOGDIR" "$TMPDIR"
 }
 
+resolve_lumpy_python() {
+  local python_cmd="${LUMPY_PYTHON:-${LUMPY_CONDA_ENV}/bin/python2}"
+
+  if [[ -x "$python_cmd" ]]; then
+    echo "$python_cmd"
+    return
+  fi
+
+  if command -v "$python_cmd" >/dev/null 2>&1; then
+    command -v "$python_cmd"
+    return
+  fi
+
+  if [[ ! -d "$LUMPY_CONDA_ENV" ]]; then
+    echo "[ERROR] LUMPY conda environment not found: $LUMPY_CONDA_ENV" >&2
+    echo "[ERROR] Set LUMPY_CONDA_ENV=/path/to/py27-lumpy, or set LUMPY_PYTHON=/path/to/python2." >&2
+    exit 1
+  else
+    echo "[ERROR] Command not found: $python_cmd" >&2
+    echo "[ERROR] LUMPY requires Python 2 with pysam and numpy. Install python2 in $LUMPY_CONDA_ENV, or set LUMPY_PYTHON=/path/to/python2." >&2
+    exit 1
+  fi
+}
+
+check_lumpy_python_modules() {
+  local python_bin="$1"
+  local missing_modules=()
+  local module
+
+  for module in pysam numpy; do
+    if ! "$python_bin" -c "import ${module}" >/dev/null 2>&1; then
+      missing_modules+=("$module")
+    fi
+  done
+
+  if ((${#missing_modules[@]} > 0)); then
+    echo "[ERROR] Missing Python 2 module(s) for LUMPY: ${missing_modules[*]}" >&2
+    echo "[ERROR] Install them into $python_bin, or set LUMPY_PYTHON=/path/to/python2 with these modules available." >&2
+    exit 1
+  fi
+}
+
 check_dependencies() {
   echo "[INFO] Checking commands..."
   check_command samtools
+  check_command lumpy
   check_command lumpyexpress
   check_command extractSplitReads_BwaMem
-  check_file "${LUMPY_PY3_HELPERS_DIR}/bamlibs.py"
-  check_file "${LUMPY_PY3_HELPERS_DIR}/bamfilterrg.py"
-  check_file "${LUMPY_PY3_HELPERS_DIR}/bamgroupreads.py"
   check_file "${LUMPY_SCRIPTS_DIR}/pairend_distro.py"
+  check_file "${LUMPY_SCRIPTS_DIR}/bamkit/bamlibs.py"
+  check_file "${LUMPY_SCRIPTS_DIR}/bamkit/bamfilterrg.py"
+  check_file "${LUMPY_SCRIPTS_DIR}/bamkit/bamgroupreads.py"
 }
 
 check_input_files() {
@@ -92,14 +135,17 @@ extract_splitters() {
 }
 
 prepare_lumpy_config() {
-  local python_bin
+  local python_bin="${1:-}"
   local lumpy_bin
   local samblaster_bin
   local sambamba_bin
   local samtools_bin
   local hexdump_bin
 
-  python_bin="${LUMPY_PYTHON:-$(command -v python3 || command -v python)}"
+  if [[ -z "$python_bin" ]]; then
+    python_bin="$(resolve_lumpy_python)"
+  fi
+
   lumpy_bin="$(command -v lumpy || true)"
   samblaster_bin="$(command -v samblaster || true)"
   sambamba_bin="$(command -v sambamba || true)"
@@ -117,16 +163,23 @@ SAMBAMBA="${sambamba_bin}"
 SAMTOOLS="${samtools_bin}"
 PYTHON="${python_bin}"
 PAIREND_DISTRO="${LUMPY_SCRIPTS_DIR}/pairend_distro.py"
-BAMGROUPREADS="${LUMPY_PY3_HELPERS_DIR}/bamgroupreads.py"
-BAMFILTERRG="${LUMPY_PY3_HELPERS_DIR}/bamfilterrg.py"
-BAMLIBS="${LUMPY_PY3_HELPERS_DIR}/bamlibs.py"
+BAMGROUPREADS="${LUMPY_SCRIPTS_DIR}/bamkit/bamgroupreads.py"
+BAMFILTERRG="${LUMPY_SCRIPTS_DIR}/bamkit/bamfilterrg.py"
+BAMLIBS="${LUMPY_SCRIPTS_DIR}/bamkit/bamlibs.py"
 EOF
 }
 
 run_lumpy() {
+  local python_bin="${1:-}"
+
   echo "[INFO] Running LUMPY SV calling..."
 
-  prepare_lumpy_config
+  if [[ -z "$python_bin" ]]; then
+    python_bin="$(resolve_lumpy_python)"
+  fi
+
+  check_lumpy_python_modules "$python_bin"
+  prepare_lumpy_config "$python_bin"
 
   lumpyexpress \
     -B "${CONTROL_BAM},${ETO_BAM}" \
@@ -139,6 +192,8 @@ run_lumpy() {
 }
 
 main() {
+  local lumpy_python="${LUMPY_PYTHON:-${LUMPY_CONDA_ENV}/bin/python2}"
+
   enter_project_root
   prepare_directories
   check_dependencies
@@ -153,7 +208,7 @@ main() {
   extract_splitters "$CONTROL_ID" "$CONTROL_BAM" "$CONTROL_SPLITTERS"
   extract_splitters "$ETO_ID" "$ETO_BAM" "$ETO_SPLITTERS"
 
-  run_lumpy
+  run_lumpy "$lumpy_python"
 
   echo "[INFO] LUMPY finished successfully."
   echo "[INFO] Raw VCF: $RAW_VCF"
