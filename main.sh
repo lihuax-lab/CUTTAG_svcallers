@@ -89,6 +89,18 @@ parse_args() {
         SV_COMPARE_MIN_RECIPROCAL_OVERLAP="${2:?Missing value for --compare-min-ro}"
         shift 2
         ;;
+      --no-filter-mt)
+        FILTER_MT=0
+        shift
+        ;;
+      --mt-exclude-bed)
+        MT_EXCLUDE_BED="${2:?Missing value for --mt-exclude-bed}"
+        shift 2
+        ;;
+      --skip-align-qc)
+        RUN_ALIGNMENT_QC=0
+        shift
+        ;;
       -h|--help)
         usage
         exit 0
@@ -184,6 +196,7 @@ export_pipeline_env() {
   export PROJECT_DIR THREADS RUN_BROAD MANTA_MODE
   export SV_SUMMARY_DIR SV_COMPARE_DIR
   export SV_COMPARE_DISTANCE SV_COMPARE_MIN_RECIPROCAL_OVERLAP
+  export RUN_ALIGNMENT_QC FILTER_MT MT_EXCLUDE_BED MT_GENE_REGEX MT_FILTER_PADDING
 
   RUN_DELLY=0
   RUN_LUMPY=0

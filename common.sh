@@ -5,10 +5,15 @@ set -Eeuo pipefail
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="${PROJECT_DIR:-$(cd "${SCRIPTS_DIR}/../.." && pwd)}"
 THREADS="${THREADS:-8}"
+RUN_ALIGNMENT_QC="${RUN_ALIGNMENT_QC:-1}"
 
 GENOME_FA="${GENOME_FA:-ref/genome/GCF_009914755.1_T2T-CHM13v2.0_genomic.fna}"
 ANNOT_GTF="${ANNOT_GTF:-ref/annotation/GCF_009914755.1_T2T-CHM13v2.0_genomic.gtf}"
 BT2_INDEX_PREFIX="${BT2_INDEX_PREFIX:-ref/bowtie2/chm13v2.0}"
+FILTER_MT="${FILTER_MT:-1}"
+MT_EXCLUDE_BED="${MT_EXCLUDE_BED:-${ANNOT_GTF%/*}/mt_exclude.bed}"
+MT_GENE_REGEX="${MT_GENE_REGEX:-^(MT-|MTATP[0-9]*P?[0-9]*$|MTCO[0-9]*P?[0-9]*$|MTCYBP?[0-9]*$|MTND[0-9A-Z]*P?[0-9]*$|MTRNR[0-9A-Z]*L?[0-9]*$)}"
+MT_FILTER_PADDING="${MT_FILTER_PADDING:-0}"
 
 CONTROL_ID="${CONTROL_ID:-090-control}"
 ETO_ID="${ETO_ID:-090-ETO-L189}"
