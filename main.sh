@@ -16,7 +16,7 @@ SV_COMPARE_MIN_RECIPROCAL_OVERLAP="${SV_COMPARE_MIN_RECIPROCAL_OVERLAP:-0.5}"
 
 usage() {
   cat <<EOF
-Usage: bash src/scripts/main.sh [options]
+Usage: bash main.sh [options]
 
 Options:
   --steps LIST        Comma-separated steps: qc,align,peaks,sv,compare,all (default: all)
@@ -24,7 +24,11 @@ Options:
   --run-broad         Also run MACS3 broad peak calling
   --sv-callers LIST   Comma-separated SV callers: manta,delly,lumpy,all,none (default: manta)
   --manta-mode MODE   Manta mode: somatic or joint (default: somatic)
-  --project-dir DIR   Project root directory (default: ${PROJECT_DIR})
+  --project-dir DIR   Project root directory (default: current working directory)
+  --no-filter-mt      Disable mitochondrial/NUMT read filtering during alignment
+  --mt-exclude-bed FILE
+                      Use a precomputed mitochondrial exclusion BED
+  --skip-align-qc     Skip fragment size QC and bigWig generation during alignment
   --sv-summary-dir DIR
                       Directory with VCF files for compare step (default: ${SV_SUMMARY_DIR})
   --compare-out DIR   Output directory for compare step (default: ${SV_COMPARE_DIR})

@@ -21,16 +21,21 @@ CONTROL_SPLITTERS="${TMPDIR}/${CONTROL_ID}.splitters.bam"
 ETO_SPLITTERS="${TMPDIR}/${ETO_ID}.splitters.bam"
 RAW_VCF="${OUTDIR}/${PREFIX}.lumpy.raw.vcf"
 
-LUMPY_CONDA_ENV="${LUMPY_CONDA_ENV:-/opt/homebrew/Caskroom/miniconda/base/envs/py27-lumpy}"
-LUMPY_SCRIPTS_DIR="${LUMPY_SCRIPTS_DIR:-/Users/nick/lumpy-sv/scripts}"
-export PATH="${LUMPY_SCRIPTS_DIR}:$PATH"
+LUMPY_CONDA_ENV="${LUMPY_CONDA_ENV:-}"
+LUMPY_SCRIPTS_DIR="${LUMPY_SCRIPTS_DIR:-}"
 
 prepare_directories() {
   mkdir -p "$OUTDIR" "$LOGDIR" "$TMPDIR"
 }
 
 resolve_lumpy_python() {
-  local python_cmd="${LUMPY_PYTHON:-${LUMPY_CONDA_ENV}/bin/python2}"
+  local python_cmd="${LUMPY_PYTHON:-}"
+
+  if [[ -z "$python_cmd" && -n "$LUMPY_CONDA_ENV" ]]; then
+    python_cmd="${LUMPY_CONDA_ENV}/bin/python2"
+  fi
+
+  python_cmd="${python_cmd:-python2}"
 
   if [[ -x "$python_cmd" ]]; then
     echo "$python_cmd"
@@ -42,15 +47,46 @@ resolve_lumpy_python() {
     return
   fi
 
-  if [[ ! -d "$LUMPY_CONDA_ENV" ]]; then
-    echo "[ERROR] LUMPY conda environment not found: $LUMPY_CONDA_ENV" >&2
-    echo "[ERROR] Set LUMPY_CONDA_ENV=/path/to/py27-lumpy, or set LUMPY_PYTHON=/path/to/python2." >&2
-    exit 1
-  else
-    echo "[ERROR] Command not found: $python_cmd" >&2
-    echo "[ERROR] LUMPY requires Python 2 with pysam and numpy. Install python2 in $LUMPY_CONDA_ENV, or set LUMPY_PYTHON=/path/to/python2." >&2
+  echo "[ERROR] Command not found: $python_cmd" >&2
+  echo "[ERROR] LUMPY requires Python 2 with pysam and numpy. Set LUMPY_PYTHON=/path/to/python2 or LUMPY_CONDA_ENV=/path/to/env." >&2
+  exit 1
+}
+
+resolve_lumpy_scripts_dir() {
+  local scripts_dir="${LUMPY_SCRIPTS_DIR:-}"
+  local pairend_distro
+
+  if [[ -n "$scripts_dir" ]]; then
+    scripts_dir="${scripts_dir%/}"
+    if [[ -d "$scripts_dir" && -f "${scripts_dir}/pairend_distro.py" ]]; then
+      cd "$scripts_dir" && pwd -P
+      return
+    fi
+
+    echo "[ERROR] LUMPY_SCRIPTS_DIR is invalid: $LUMPY_SCRIPTS_DIR" >&2
+    echo "[ERROR] It must point to the lumpy-sv scripts directory containing pairend_distro.py." >&2
     exit 1
   fi
+
+  pairend_distro="$(command -v pairend_distro.py || true)"
+  if [[ -n "$pairend_distro" ]]; then
+    cd "$(dirname "$pairend_distro")" && pwd -P
+    return
+  fi
+
+  echo "[ERROR] Unable to locate LUMPY helper scripts." >&2
+  echo "[ERROR] Add the lumpy-sv scripts directory to PATH or set LUMPY_SCRIPTS_DIR=/path/to/lumpy-sv/scripts." >&2
+  exit 1
+}
+
+ensure_lumpy_scripts_dir() {
+  LUMPY_SCRIPTS_DIR="$(resolve_lumpy_scripts_dir)"
+  export LUMPY_SCRIPTS_DIR
+
+  case ":$PATH:" in
+    *":${LUMPY_SCRIPTS_DIR}:"*) ;;
+    *) export PATH="${LUMPY_SCRIPTS_DIR}:$PATH" ;;
+  esac
 }
 
 check_lumpy_python_modules() {
@@ -76,6 +112,7 @@ check_dependencies() {
   check_command samtools
   check_command lumpy
   check_command lumpyexpress
+  ensure_lumpy_scripts_dir
   check_command extractSplitReads_BwaMem
   check_file "${LUMPY_SCRIPTS_DIR}/pairend_distro.py"
   check_file "${LUMPY_SCRIPTS_DIR}/bamkit/bamlibs.py"
@@ -145,6 +182,7 @@ prepare_lumpy_config() {
   if [[ -z "$python_bin" ]]; then
     python_bin="$(resolve_lumpy_python)"
   fi
+  ensure_lumpy_scripts_dir
 
   lumpy_bin="$(command -v lumpy || true)"
   samblaster_bin="$(command -v samblaster || true)"
@@ -192,7 +230,8 @@ run_lumpy() {
 }
 
 main() {
-  local lumpy_python="${LUMPY_PYTHON:-${LUMPY_CONDA_ENV}/bin/python2}"
+  local lumpy_python
+  lumpy_python="$(resolve_lumpy_python)"
 
   enter_project_root
   prepare_directories

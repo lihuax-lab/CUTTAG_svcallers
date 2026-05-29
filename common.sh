@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_DIR="${PROJECT_DIR:-$(cd "${SCRIPTS_DIR}/../.." && pwd)}"
+PROJECT_DIR="${PROJECT_DIR:-$(pwd -P)}"
 THREADS="${THREADS:-8}"
 RUN_ALIGNMENT_QC="${RUN_ALIGNMENT_QC:-1}"
 
@@ -48,6 +48,12 @@ CONTROL_BWA_BAM="${CONTROL_BWA_BAM:-${BAM_BWA_DIR}/${CONTROL_ID}.bwa.markdup.sor
 ETO_BWA_BAM="${ETO_BWA_BAM:-${BAM_BWA_DIR}/${ETO_ID}.bwa.markdup.sorted.bam}"
 
 enter_project_root() {
+  if [[ ! -d "$PROJECT_DIR" ]]; then
+    echo "[ERROR] Project directory not found: $PROJECT_DIR" >&2
+    exit 1
+  fi
+
+  PROJECT_DIR="$(cd "$PROJECT_DIR" && pwd -P)"
   cd "$PROJECT_DIR"
 }
 
